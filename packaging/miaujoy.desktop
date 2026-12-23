@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MiauJoy
+GenericName=Joy-Con para PC
+Comment=Conecta Joy-Con 2 (Switch 2) y Joy-Con (Switch 1) a Linux
+Exec=miaujoy
+Icon=miaujoy
+Terminal=false
+Categories=Game;Utility;
+Keywords=joycon;joy-con;switch;switch2;nintendo;gamepad;bluetooth;
+StartupWMClass=miaujoy

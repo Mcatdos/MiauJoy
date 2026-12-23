@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2e38"/>
+      <stop offset="1" stop-color="#16171c"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <!-- orejas de gato -->
+  <path d="M58 92 L76 38 L108 78 Z" fill="#ffd640"/>
+  <path d="M198 92 L180 38 L148 78 Z" fill="#ffd640"/>
+  <!-- Joy-Con izquierdo (Switch 1, azul) -->
+  <path d="M126 70 H92 A40 40 0 0 0 52 110 V186 A40 40 0 0 0 92 226 H126 Z" fill="#00bee6"/>
+  <rect x="116" y="74" width="10" height="148" rx="3" fill="#34363c"/>
+  <circle cx="90" cy="110" r="15" fill="#1c1d22"/>
+  <circle cx="90" cy="110" r="10" fill="#3a3c44"/>
+  <circle cx="90" cy="150" r="6" fill="#1c1d22"/>
+  <circle cx="90" cy="176" r="6" fill="#1c1d22"/>
+  <circle cx="77" cy="163" r="6" fill="#1c1d22"/>
+  <circle cx="103" cy="163" r="6" fill="#1c1d22"/>
+  <!-- Joy-Con 2 derecho (oscuro con acento rojo) -->
+  <path d="M130 70 H164 A40 40 0 0 1 204 110 V186 A40 40 0 0 1 164 226 H130 Z" fill="#2c2e36" stroke="#ff6e78" stroke-width="3"/>
+  <rect x="130" y="74" width="10" height="148" rx="3" fill="#ff6e78"/>
+  <circle cx="166" cy="96" r="6" fill="#16171c"/>
+  <circle cx="166" cy="122" r="6" fill="#16171c"/>
+  <circle cx="153" cy="109" r="6" fill="#16171c"/>
+  <circle cx="179" cy="109" r="6" fill="#ffd640"/>
+  <circle cx="166" cy="160" r="17" fill="none" stroke="#ff6e78" stroke-width="3"/>
+  <circle cx="166" cy="160" r="12" fill="#3a3c44"/>
+  <text x="182" y="214" font-family="sans-serif" font-size="22" font-weight="bold" fill="#ff6e78">2</text>
+</svg>
