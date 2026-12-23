@@ -1,0 +1,16 @@
+[package]
+name = "miaujoy-appimage-runtime"
+version = "1.0.0"
+edition = "2021"
+description = "Runtime AppImage tipo 2 (extraer y ejecutar) para MiauJoy, sin FUSE"
+license = "MIT"
+
+[dependencies]
+backhand = { version = "0.25", default-features = false, features = ["xz", "xz-static"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
