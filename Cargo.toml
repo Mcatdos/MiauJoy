@@ -1,0 +1,49 @@
+[package]
+name = "miaujoy"
+version = "1.1.0"
+edition = "2021"
+description = "Conecta Joy-Con 2 y Joy-Con a Linux"
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["glow", "wayland", "x11"] }
+# Solo se usan dos de sus fuentes; las de emoji pesaban medio mega.
+epaint_default_fonts = "0.37"
+bluer = { version = "0.17", features = ["bluetoothd"] }
+evdev = { version = "0.13", features = ["tokio"] }
+ksni = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+anyhow = "1"
+libc = "0.2"
+serde_json = "1"
+sha2 = "0.10"
+# libdbus dentro del binario: así funciona en cualquier distribución.
+dbus = { version = "0.9", features = ["vendored"] }
+
+[profile.release]
+# Tamaño para lo que casi no se ejecuta; velocidad donde sí importa (dibujo y entrada).
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package]
+miaujoy = { opt-level = "s" }
+egui = { opt-level = "s" }
+epaint = { opt-level = 3 }
+emath = { opt-level = 3 }
+evdev = { opt-level = 2 }
+tokio = { opt-level = 2 }
+
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 2
+strip = false
