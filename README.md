@@ -22,6 +22,14 @@ Descarga la app, comprueba su SHA-256, la añade al menú y prepara el Bluetooth
 
 En los juegos aparece como un control de Xbox 360, así que Steam y casi todo lo reconoce sin configurar nada.
 
+En **Jugadores** > **Los juegos ven** puedes cambiarlo:
+
+| Tipo | Para qué sirve |
+|---|---|
+| Control de Xbox 360 | El más compatible. Es el predeterminado. |
+| Switch Pro Controller | Íconos de Switch en los juegos que los tienen, y el botón Captura. |
+| Joy-Con (L+R) | Lo anterior y SL/SR como botones traseros (juegos con SDL 3.4 o posterior). |
+
 ## Qué hace
 
 - Une dos Joy-Con en un control o usa cada uno por separado, en horizontal, como en la consola.

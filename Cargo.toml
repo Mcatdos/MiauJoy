@@ -1,6 +1,6 @@
 [package]
 name = "miaujoy"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 description = "Conecta Joy-Con 2 y Joy-Con a Linux"
 license = "MIT"
