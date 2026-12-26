@@ -3,7 +3,7 @@
 use super::draw::{self, joycon_card, leds_row, signed_bar, stick_plot};
 use super::{action_text, hint, keyboard, section, App, EditBinding, Page, MOUSE_NAMES};
 use crate::bt::BtCmd;
-use crate::config::{self, Action, LedEffect, LedMode, MouseMode, MouseSource, PlayMode, PlayerStyle, Role, StickAction};
+use crate::config::{self, Action, LedEffect, LedMode, MouseMode, MouseSource, PadType, PlayMode, PlayerStyle, Role, StickAction};
 use crate::engine::{SamplerKind, UiCmd};
 use crate::model::{pressed, Btn, DevView, Gen, Side, SlotKind, Verdict};
 use crate::setup::{self, Status};
@@ -189,14 +189,25 @@ impl App {
             ui.radio_value(&mut g.play_mode, PlayMode::Independent, "Independientes (cada Joy-Con es un jugador, en horizontal)");
         });
         ui.checkbox(&mut g.gestures, "Gestos como en Switch: mantener SL+SR separa el Joy-Con; pulsar L y R a la vez en dos sueltos los une");
-        ui.checkbox(&mut g.positional_layout, "Botones por posición (B de Nintendo = A de Xbox). Desactivado: se respeta la letra");
+        ui.horizontal(|ui| {
+            ui.label("Los juegos ven:");
+            ui.radio_value(&mut g.pad_type, PadType::Xbox360, "Control de Xbox 360");
+            ui.radio_value(&mut g.pad_type, PadType::SwitchPro, "Switch Pro Controller");
+            ui.radio_value(&mut g.pad_type, PadType::JoyCon, "Joy-Con (L+R)");
+        });
+        hint(ui, match g.pad_type {
+            PadType::Xbox360 => "El más compatible: Steam y casi todos los juegos lo reconocen sin configurar nada.",
+            PadType::SwitchPro => "Los juegos que lo soportan muestran los íconos de Switch y reciben Captura.",
+            PadType::JoyCon => "Íconos de Switch, Captura, y SL/SR como botones traseros en los juegos con SDL 3.4 o posterior.",
+        });
+        ui.checkbox(&mut g.positional_layout, "Botones por posición (B de Nintendo = A de Xbox, el de abajo). Desactivado: se respeta la letra");
         ui.checkbox(&mut g.hide_originals, "Ocultar los dispositivos originales de Joy-Con 1 (evita entradas dobles en juegos)");
         if g != orig {
             let mode_changed = g.play_mode != orig.play_mode;
             self.h.cfg.write().global = g;
             self.send(if mode_changed { UiCmd::PlayModeChanged } else { UiCmd::GlobalChanged });
         }
-        hint(ui, "Cada jugador aparece en los juegos como un control Xbox 360 virtual llamado «MiauJoy Gamepad P#». Steam y SDL lo reconocen sin configurar nada.");
+        hint(ui, "Cada jugador aparece en los juegos como un control virtual llamado «MiauJoy … P#». Si cambias el tipo con un juego abierto, puede que tengas que reabrirlo.");
 
         let (slots, devs) = {
             let s = self.h.shared.read();
