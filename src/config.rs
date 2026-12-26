@@ -29,9 +29,22 @@ pub enum PlayMode {
     Independent,
 }
 
+/// Con qué identidad ven los juegos al control virtual.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PadType {
+    /// El más compatible: Steam, juegos nativos y Proton.
+    #[default]
+    Xbox360,
+    /// Pro Controller de Switch por USB, como lo expone hid-nintendo.
+    SwitchPro,
+    /// Par de Joy-Con (L+R): además pasa SL y SR como botones traseros.
+    JoyCon,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Global {
+    pub pad_type: PadType,
     pub play_mode: PlayMode,
     /// true: B de Nintendo (abajo) = A de Xbox. false: se respeta la letra.
     pub positional_layout: bool,
@@ -54,6 +67,7 @@ pub struct Global {
 impl Default for Global {
     fn default() -> Self {
         Self {
+            pad_type: PadType::Xbox360,
             play_mode: PlayMode::AutoPair,
             positional_layout: true,
             hide_originals: true,

@@ -398,7 +398,7 @@ impl Engine {
 
     fn new_slot(&mut self, kind: SlotKind, keys: Vec<String>) -> usize {
         let player = self.free_player();
-        let pad = match VGamepad::new(player) {
+        let pad = match VGamepad::new(player, self.global.pad_type) {
             Ok(p) => Some(p),
             Err(e) => {
                 if !self.uinput_warned {
@@ -1009,7 +1009,7 @@ impl Engine {
             if vdev::uinput_available() {
                 self.uinput_warned = false;
                 for s in self.slots.iter_mut().filter(|s| s.pad.is_none()) {
-                    s.pad = VGamepad::new(s.player).ok();
+                    s.pad = VGamepad::new(s.player, self.global.pad_type).ok();
                 }
                 self.log("Permiso concedido: controles virtuales creados");
             }
@@ -1251,8 +1251,22 @@ impl Engine {
                     }
                 }
                 let relayout = g.positional_layout != self.global.positional_layout;
+                let new_type = g.pad_type != self.global.pad_type;
                 self.global = g;
-                if relayout {
+                if new_type {
+                    // Primero se quitan todos: así los juegos no ven el viejo y el nuevo a la vez.
+                    for s in self.slots.iter_mut() {
+                        s.pad = None;
+                    }
+                    for s in self.slots.iter_mut() {
+                        match VGamepad::new(s.player, self.global.pad_type) {
+                            Ok(p) => s.pad = Some(p),
+                            // El reintento periódico lo vuelve a crear.
+                            Err(_) => self.uinput_warned = true,
+                        }
+                    }
+                }
+                if relayout || new_type {
                     let ids: Vec<DevId> = self.ctrls.keys().copied().collect();
                     for id in ids {
                         self.update_slot_of(id);
@@ -1434,7 +1448,7 @@ fn axis(v: f32) -> i32 {
     (v.clamp(-1.0, 1.0) * 32767.0) as i32
 }
 
-/// Convierte el estado de los Joy-Con del jugador en un estado de control Xbox.
+/// Convierte el estado de los Joy-Con del jugador en un estado de control (posiciones de Xbox).
 fn build_pad(kind: &SlotKind, ctrls: &HashMap<DevId, Ctrl>, positional: bool) -> PadState {
     use vdev::*;
     let mut p = PadState::default();

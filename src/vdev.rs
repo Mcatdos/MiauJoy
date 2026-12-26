@@ -1,5 +1,6 @@
-//! Dispositivos virtuales uinput: control (tipo Xbox 360), mouse y teclado de atajos.
+//! Dispositivos virtuales uinput: control (Xbox 360, Switch Pro o Joy-Con), mouse y teclado de atajos.
 
+use crate::config::PadType;
 use evdev::uinput::VirtualDevice;
 use evdev::{
     AbsInfo, AbsoluteAxisCode as Abs, AttributeSet, BusType, EventSummary, EventType, FFEffectCode,
@@ -44,6 +45,39 @@ pub const PAD_KEYS: [K; 17] = [
     EXTRA[4], EXTRA[5],
 ];
 
+const TRIGGER_KEYS: [K; 2] = [K::BTN_TL2, K::BTN_TR2];
+
+// Agarres traseros (kernel 6.17+; SDL 3.4 los lee como paletas). El código existe aunque el
+// kernel sea más viejo: uinput acepta cualquiera hasta KEY_MAX.
+const GRIP_L: K = K(0x224);
+const GRIP_R: K = K(0x225);
+const GRIP_L2: K = K(0x226);
+const GRIP_R2: K = K(0x227);
+
+/// Nombre, producto, versión y código de cada botón (en el orden de `PAD_KEYS`).
+fn identity(t: PadType) -> (&'static str, u16, u16, u16, [K; 17]) {
+    let mut keys = PAD_KEYS;
+    match t {
+        PadType::Xbox360 => ("Gamepad", 0x045e, 0x028e, 0x0110, keys),
+        PadType::SwitchPro => {
+            // Mismos códigos que hid-nintendo: aquí BTN_NORTH y BTN_WEST sí son arriba e izquierda.
+            // Con esta versión, las bases de datos de SDL, Steam y GLFW lo encuentran tal cual.
+            keys[2] = K::BTN_WEST;
+            keys[3] = K::BTN_NORTH;
+            keys[11] = K::BTN_Z; // Captura
+            ("Switch Pro", 0x057e, 0x2009, 0x8111, keys)
+        }
+        PadType::JoyCon => {
+            keys[11] = K::KEY_RECORD; // Captura
+            keys[13] = GRIP_L;
+            keys[14] = GRIP_L2;
+            keys[15] = GRIP_R2;
+            keys[16] = GRIP_R;
+            ("Switch Joy-Con", 0x057e, 0x2008, 0x8111, keys)
+        }
+    }
+}
+
 #[derive(Clone, Copy, Default, PartialEq)]
 pub struct PadState {
     pub keys: u32, // bit i => PAD_KEYS[i]
@@ -77,42 +111,57 @@ pub struct FfRequest {
 pub struct VGamepad {
     dev: VirtualDevice,
     last: PadState,
+    codes: [K; 17],
+    /// ZL y ZR son botones en los controles de Switch, no ejes.
+    digital_triggers: bool,
     effects: HashMap<i16, (u16, u16, u16)>,
     /// Efecto que está sonando, para callarlo si el juego lo borra o se cierra.
     playing: Option<i16>,
 }
 
 impl VGamepad {
-    pub fn new(player: usize) -> io::Result<Self> {
+    pub fn new(player: usize, kind: PadType) -> io::Result<Self> {
+        let (label, vendor, product, version, codes) = identity(kind);
+        let digital_triggers = kind != PadType::Xbox360;
         let mut keys = AttributeSet::<K>::new();
-        for k in PAD_KEYS {
+        for k in codes {
             keys.insert(k);
+        }
+        if digital_triggers {
+            for k in TRIGGER_KEYS {
+                keys.insert(k);
+            }
         }
         let stick = AbsInfo::new(0, -32768, 32767, 16, 128, 0);
         let trig = AbsInfo::new(0, 0, 255, 0, 0, 0);
         let hat = AbsInfo::new(0, -1, 1, 0, 0, 0);
         let mut ff = AttributeSet::<FFEffectCode>::new();
         ff.insert(FFEffectCode::FF_RUMBLE);
-        let name = format!("MiauJoy Gamepad P{player}");
-        let dev = VirtualDevice::builder()?
+        let name = format!("MiauJoy {label} P{player}");
+        let mut dev = VirtualDevice::builder()?
             .name(name.as_str())
-            .input_id(InputId::new(BusType::BUS_USB, 0x045e, 0x028e, 0x0110))
+            .input_id(InputId::new(BusType::BUS_USB, vendor, product, version))
             .with_keys(&keys)?
             .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_X, stick))?
             .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_Y, stick))?
             .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_RX, stick))?
             .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_RY, stick))?
-            .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_Z, trig))?
-            .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_RZ, trig))?
             .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_HAT0X, hat))?
             .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_HAT0Y, hat))?
             .with_ff(&ff)?
-            .with_ff_effects_max(16)
-            .build()?;
+            .with_ff_effects_max(16);
+        if !digital_triggers {
+            dev = dev
+                .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_Z, trig))?
+                .with_absolute_axis(&UinputAbsSetup::new(Abs::ABS_RZ, trig))?;
+        }
+        let dev = dev.build()?;
         set_nonblocking(dev.as_raw_fd());
         Ok(Self {
             dev,
             last: PadState::default(),
+            codes,
+            digital_triggers,
             effects: HashMap::new(),
             playing: None,
         })
@@ -124,7 +173,7 @@ impl VGamepad {
         }
         let mut ev = Vec::with_capacity(24);
         let changed = s.keys ^ self.last.keys;
-        for (i, k) in PAD_KEYS.iter().enumerate() {
+        for (i, k) in self.codes.iter().enumerate() {
             if changed & (1 << i) != 0 {
                 ev.push(InputEvent::new(EventType::KEY.0, k.0, ((s.keys >> i) & 1) as i32));
             }
@@ -134,11 +183,22 @@ impl VGamepad {
             (Abs::ABS_Y, s.ly, self.last.ly),
             (Abs::ABS_RX, s.rx, self.last.rx),
             (Abs::ABS_RY, s.ry, self.last.ry),
-            (Abs::ABS_Z, s.lt, self.last.lt),
-            (Abs::ABS_RZ, s.rt, self.last.rt),
             (Abs::ABS_HAT0X, s.hx, self.last.hx),
             (Abs::ABS_HAT0Y, s.hy, self.last.hy),
         ];
+        for (key, code, v, old) in [
+            (TRIGGER_KEYS[0], Abs::ABS_Z, s.lt, self.last.lt),
+            (TRIGGER_KEYS[1], Abs::ABS_RZ, s.rt, self.last.rt),
+        ] {
+            if v == old {
+                continue;
+            }
+            ev.push(if self.digital_triggers {
+                InputEvent::new(EventType::KEY.0, key.0, (v > 0) as i32)
+            } else {
+                InputEvent::new(EventType::ABSOLUTE.0, code.0, v)
+            });
+        }
         for (code, v, old) in axes {
             if v != old {
                 ev.push(InputEvent::new(EventType::ABSOLUTE.0, code.0, v));
@@ -351,7 +411,18 @@ pub fn uinput_available() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::Held;
+    use super::*;
+
+    #[test]
+    fn identities_have_unique_codes() {
+        for t in [PadType::Xbox360, PadType::SwitchPro, PadType::JoyCon] {
+            let codes = identity(t).4;
+            for (i, a) in codes.iter().enumerate() {
+                assert!(!codes[i + 1..].contains(a), "{t:?}: {a:?} repetido");
+                assert!(!TRIGGER_KEYS.contains(a), "{t:?}: {a:?} choca con ZL/ZR");
+            }
+        }
+    }
 
     #[test]
     fn shared_keys() {
